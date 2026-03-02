@@ -1,0 +1,58 @@
+// This is your Prisma schema file
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Sender {
+  id          String     @id @default(uuid())
+  email       String     @unique
+  password    String
+  smtpHost    String     @default("smtp.ethereal.email") @map("smtp_host")
+  smtpPort    Int        @default(587) @map("smtp_port")
+  displayName String?    @map("display_name")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  emailJobs   EmailJob[]
+
+  @@map("senders")
+}
+
+model EmailJob {
+  id             String    @id @default(uuid())
+  bullJobId      String?   @unique @map("bull_job_id")
+  senderEmail    String    @map("sender_email")
+  recipientEmail String    @map("recipient_email")
+  subject        String
+  body           String
+  scheduledAt    DateTime  @map("scheduled_at")
+  sentAt         DateTime? @map("sent_at")
+  status         JobStatus @default(SCHEDULED)
+  errorMessage   String?   @map("error_message")
+  retryCount     Int       @default(0) @map("retry_count")
+  idempotencyKey String    @unique @map("idempotency_key")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  sender Sender @relation(fields: [senderEmail], references: [email])
+
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([senderEmail])
+  @@map("email_jobs")
+}
+
+enum JobStatus {
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+  RATE_LIMITED
+
+  @@map("job_status")
+}
